@@ -1,0 +1,446 @@
+<style>
+#erd { width: 100%; overflow-x: auto; padding: 4px 0; }
+#erd svg.erDiagram { max-width: 100%; height: auto; }
+#erd svg.erDiagram .divider path { stroke-opacity: 0.5; }
+#erd svg.erDiagram .row-rect-odd path,
+#erd svg.erDiagram .row-rect-odd rect,
+#erd svg.erDiagram .row-rect-even path,
+#erd svg.erDiagram .row-rect-even rect { stroke: none !important; }
+</style>
+<div id="erd"></div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+  },
+});
+
+const source = `erDiagram
+  users ||--o| employees : "profile"
+  users ||--o{ refresh_tokens : "issues"
+  users ||--o{ password_reset_tokens : "issues"
+  users ||--o{ vacancies : "creates"
+  users ||--o{ interview_feedback : "gives"
+  users ||--o{ attendance : "records"
+  users ||--o{ leave_requests : "approves"
+  users ||--o{ files : "uploads"
+  users ||--o{ audit_logs : "acts"
+  users ||--o{ activity_log : "acts"
+  users ||--o{ pending_profile_changes : "submits"
+  users ||--o{ pending_profile_changes : "reviews"
+  users ||--o{ overtime_records : "approves"
+  users ||--o{ onboarding_processes : "creates"
+  users ||--o{ performance_reviews : "reviews"
+
+  employees ||--o{ attendance : "logs"
+  employees ||--o{ leave_balances : "has"
+  employees ||--o{ leave_balance_history : "history"
+  employees ||--o{ leave_requests : "files"
+  employees ||--o{ salary_config : "paid_by"
+  employees ||--o{ overtime : "monthly_ot"
+  employees ||--o{ overtime_records : "daily_ot"
+  employees ||--o{ payroll : "payslip"
+  employees ||--o{ pending_profile_changes : "subject_of"
+  employees ||--o{ performance_reviews : "reviewed"
+  employees |o--o{ applications : "converted_from"
+
+  vacancies ||--o| cv_filtering_criteria : "filters"
+  vacancies ||--o{ applications : "receives"
+
+  applications ||--o| extracted_cv_data : "parsed"
+  applications ||--o{ interviews : "rounds"
+  applications ||--o{ onboarding_processes : "onboarding"
+
+  interviews ||--o{ interview_feedback : "feedback"
+
+  leave_types ||--o{ leave_balances : "type"
+  leave_types ||--o{ leave_balance_history : "type"
+  leave_types ||--o{ leave_requests : "type"
+
+  salary_config ||--o{ salary_components : "lines"
+  payroll       ||--o{ payroll_components : "lines"
+
+  performance_cycles  ||--o{ performance_reviews : "cycle"
+  performance_reviews ||--o{ performance_criteria_ratings : "ratings"
+
+  users {
+    uuid user_id PK
+    string email UK
+    string password_hash
+    enum role
+    enum status
+    datetime last_login
+    int failed_attempts
+    datetime locked_until
+  }
+
+  refresh_tokens {
+    uuid token_id PK
+    uuid user_id FK
+    string token_hash
+    datetime expires_at
+  }
+
+  password_reset_tokens {
+    uuid token_id PK
+    uuid user_id FK
+    string token_hash
+    boolean used
+    datetime expires_at
+  }
+
+  employees {
+    uuid employee_id PK
+    uuid user_id FK
+    string first_name
+    string last_name
+    string nic_number UK
+    date date_of_birth
+    enum gender
+    string department
+    string designation
+    date joining_date
+    enum employment_status
+    string ec_name
+    string ec_phone
+    string ec_email
+  }
+
+  vacancies {
+    uuid vacancy_id PK
+    uuid created_by FK
+    string job_title
+    text description
+    text requirements
+    date closing_date
+    enum status
+    string department
+    string employment_type
+    int application_count
+    datetime auto_closed_at
+  }
+
+  cv_filtering_criteria {
+    uuid criteria_id PK
+    uuid vacancy_id FK
+    text_array required_skills
+    int min_experience_years
+    string education_level
+    text_array keywords
+    text_array certifications
+  }
+
+  applications {
+    uuid application_id PK
+    uuid vacancy_id FK
+    uuid converted_employee_id FK
+    string candidate_name
+    string candidate_email
+    string candidate_phone
+    string cv_file_path
+    int ai_score
+    enum status
+  }
+
+  extracted_cv_data {
+    uuid id PK
+    uuid application_id FK
+    string name
+    string email
+    int experience_years
+    text_array skills
+    text education
+    boolean match_skills
+    boolean match_education
+    boolean match_keywords
+    boolean match_certs
+  }
+
+  interviews {
+    uuid interview_id PK
+    uuid application_id FK
+    int round_number
+    string interview_title
+    datetime interview_date
+    string meeting_link
+    text_array panel_members
+    enum status
+    string invitation_email_status
+  }
+
+  interview_feedback {
+    uuid feedback_id PK
+    uuid interview_id FK
+    uuid panel_member_id FK
+    text notes
+    int rating
+    enum recommendation
+  }
+
+  attendance {
+    uuid attendance_id PK
+    uuid employee_id FK
+    uuid recorded_by FK
+    date date
+    enum status
+    text notes
+  }
+
+  leave_types {
+    uuid leave_type_id PK
+    string type_name UK
+    int annual_quota
+    boolean carry_forward_allowed
+    int carry_forward_max_days
+    boolean requires_approval
+    int max_consecutive_days
+    int min_notice_period_days
+  }
+
+  leave_balances {
+    uuid balance_id PK
+    uuid employee_id FK
+    uuid leave_type_id FK
+    int year
+    int total_allocated
+    int used
+    int carried_forward
+  }
+
+  leave_balance_history {
+    uuid id PK
+    uuid employee_id FK
+    uuid leave_type_id FK
+    int year
+    decimal opening_balance
+    decimal granted_this_year
+    decimal carried_forward
+    decimal used
+    decimal closing_balance
+  }
+
+  leave_requests {
+    uuid request_id PK
+    uuid employee_id FK
+    uuid leave_type_id FK
+    uuid approved_by FK
+    date from_date
+    date to_date
+    int number_of_days
+    text reason
+    enum status
+    boolean is_half_day
+    int ai_score
+    string ai_risk_level
+    text ai_primary_concern
+    string ai_score_status
+  }
+
+  salary_config {
+    uuid salary_config_id PK
+    uuid employee_id FK
+    decimal basic_salary
+    date effective_date
+    boolean is_active
+  }
+
+  salary_components {
+    uuid id PK
+    uuid salary_config_id FK
+    string name
+    decimal amount
+    enum type
+  }
+
+  overtime {
+    uuid overtime_id PK
+    uuid employee_id FK
+    int month
+    int year
+    decimal hours
+    decimal hourly_rate
+    decimal total_amount
+  }
+
+  overtime_records {
+    uuid id PK
+    uuid employee_id FK
+    uuid approved_by_user_id FK
+    date date
+    decimal hours
+    decimal rate_multiplier
+    text reason
+    enum status
+  }
+
+  payroll {
+    uuid payroll_id PK
+    uuid employee_id FK
+    int month
+    int year
+    decimal basic_salary
+    decimal overtime_amount
+    decimal gross_salary
+    decimal epf_employee
+    decimal epf_employer
+    decimal etf_employer
+    decimal tax_amount
+    decimal attendance_deduction
+    decimal total_deductions
+    decimal net_salary
+    enum status
+  }
+
+  payroll_components {
+    uuid id PK
+    uuid payroll_id FK
+    string name
+    decimal amount
+    enum type
+  }
+
+  files {
+    uuid file_id PK
+    uuid uploaded_by FK
+    string file_name
+    string file_path
+    int file_size
+    string mime_type
+  }
+
+  audit_logs {
+    uuid log_id PK
+    uuid user_id FK
+    enum action
+    string entity_type
+    string entity_id
+    jsonb old_value
+    jsonb new_value
+    text description
+    string ip_address
+  }
+
+  activity_log {
+    uuid id PK
+    uuid user_id FK
+    string type
+    text description
+    string user_name
+  }
+
+  email_log {
+    int id PK
+    string to_email
+    string subject
+    string template_name
+    string status
+    text error_message
+    datetime sent_at
+  }
+
+  pending_profile_changes {
+    uuid id PK
+    uuid employee_id FK
+    uuid submitted_by_user_id FK
+    uuid reviewed_by_user_id FK
+    string field_name
+    text old_value
+    text new_value
+    string status
+    text rejection_reason
+    datetime reviewed_at
+  }
+
+  onboarding_processes {
+    uuid id PK
+    uuid application_id FK
+    uuid created_by_user_id FK
+    string candidate_email
+    string upload_token UK
+    datetime token_expires_at
+    string status
+    jsonb required_documents
+    jsonb uploaded_documents
+    text verification_notes
+    datetime completed_at
+  }
+
+  notification_settings {
+    int id PK
+    string setting_key UK
+    boolean enabled
+    jsonb recipients
+    string template_name
+    text description
+  }
+
+  performance_cycles {
+    uuid id PK
+    string name
+    date start_date
+    date end_date
+    string status
+  }
+
+  performance_reviews {
+    uuid id PK
+    uuid cycle_id FK
+    uuid employee_id FK
+    uuid reviewer_user_id FK
+    string status
+    decimal overall_rating
+    text strengths
+    text areas_for_improvement
+    text goals_for_next_period
+    text reviewer_comments
+    text employee_comments
+    datetime submitted_at
+    datetime acknowledged_at
+  }
+
+  performance_criteria_ratings {
+    uuid id PK
+    uuid review_id FK
+    string criterion_name
+    decimal rating
+    text comments
+  }
+`;
+
+const { svg } = await mermaid.render('erd-svg', source);
+document.getElementById('erd').innerHTML = svg;
+
+document.querySelectorAll('#erd svg.erDiagram .node').forEach(node => {
+  const firstPath = node.querySelector('path[d]');
+  if (!firstPath) return;
+  const d = firstPath.getAttribute('d');
+  const nums = d.match(/-?[\d.]+/g)?.map(Number);
+  if (!nums || nums.length < 8) return;
+  const xs = [nums[0], nums[2], nums[4], nums[6]];
+  const ys = [nums[1], nums[3], nums[5], nums[7]];
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', x); rect.setAttribute('y', y);
+  rect.setAttribute('width', w); rect.setAttribute('height', h);
+  rect.setAttribute('rx', '8');
+  for (const a of ['fill', 'stroke', 'stroke-width', 'class', 'style']) {
+    if (firstPath.hasAttribute(a)) rect.setAttribute(a, firstPath.getAttribute(a));
+  }
+  firstPath.replaceWith(rect);
+});
+
+document.querySelectorAll('#erd svg.erDiagram .row-rect-odd path, #erd svg.erDiagram .row-rect-even path').forEach(p => {
+  p.setAttribute('stroke', 'none');
+});
+</script>
